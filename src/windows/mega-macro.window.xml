@@ -135,9 +135,10 @@
 		</Layers>
 		<Frames>
 			<Button name="MegaMacro_ToggleWindowModeButton" frameStrata="HIGH" inherits="UIPanelButtonTemplate" text="{lock/unlock}">
-				<Size x="80" y="22"/>
+				<!-- Fits inside the title bar, which is 20 high from 1 below the top -->
+				<Size x="80" y="18"/>
 				<Anchors>
-					<Anchor point="TOPRIGHT" relativeTo="MegaMacro_Frame" relativePoint="TOPRIGHT" x="-21" y="1"/>
+					<Anchor point="TOPRIGHT" relativeTo="MegaMacro_Frame" relativePoint="TOPRIGHT" x="-21" y="-2"/>
 				</Anchors>
 				<Scripts>
 					<OnClick>MegaMacro_ToggleWindowModeButton_OnClick();</OnClick>
@@ -362,6 +363,19 @@
 					</OnClick>
 				</Scripts>
 			</Button>
+			<!-- In the title bar, just past the portrait, level with the Lock button. HIGH like Lock, so the frame's border doesn't cover it. -->
+			<EditBox name="MegaMacro_MacroSearchBox" frameStrata="HIGH" inherits="SearchBoxTemplate" letters="100">
+				<Size x="220" y="16"/>
+				<Anchors>
+					<Anchor point="TOPLEFT" relativeTo="MegaMacro_Frame" relativePoint="TOPLEFT" x="64" y="-4"/>
+				</Anchors>
+				<Scripts>
+					<OnLoad>MegaMacro_MacroSearchBox_OnLoad(self);</OnLoad>
+					<OnTextChanged>MegaMacro_MacroSearchBox_OnTextChanged(self);</OnTextChanged>
+					<OnEnterPressed>MegaMacro_MacroSearchBox_OnEnterPressed(self);</OnEnterPressed>
+					<OnEscapePressed>MegaMacro_MacroSearchBox_OnEscapePressed(self);</OnEscapePressed>
+				</Scripts>
+			</EditBox>
 			<Button name="MegaMacro_DeleteButton" inherits="UIPanelButtonTemplate" text="DELETE">
 				<Size x="80" y="22"/>
 				<Anchors>
