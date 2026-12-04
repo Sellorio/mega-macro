@@ -609,8 +609,8 @@ local ImportScope
 local ChoiceEntries
 local OnChoicesChanged
 local ChoiceRowHeight = 24
--- Filled left to right then down, the same order as the macro grid
 local ChoiceColumns = 3
+local ChoiceCheckboxWidth = 24
 local ChoiceListWidth = 440
 local ChoiceColumnWidth = math.floor(ChoiceListWidth / ChoiceColumns)
 local DialogHeight = 330
@@ -700,14 +700,12 @@ local function CreateChoiceRow(index)
 	local column = (index - 1) % ChoiceColumns
 	local line = math.floor((index - 1) / ChoiceColumns)
 	row:SetPoint("TOPLEFT", 4 + column * ChoiceColumnWidth, -line * ChoiceRowHeight)
-	-- The template reaches 145 past the box for a label, which would cover the next column's box.
-	-- The name and icon have their own button below.
+	-- The template's click area reaches into the next column
 	row:SetHitRectInsets(0, 0, 0, 0)
 	row:SetScript("OnClick", function() OnChoicesChanged() end)
 
 	-- The name and icon toggle it too
-	-- The checkbox template is 24 wide
-	local areaWidth = ChoiceColumnWidth - 24 - 8
+	local areaWidth = ChoiceColumnWidth - ChoiceCheckboxWidth - 8
 	row.Area = CreateFrame("Button", nil, Dialog.ChoiceChild)
 	row.Area:SetPoint("LEFT", row, "RIGHT", 2, 0)
 	row.Area:SetSize(areaWidth, ChoiceRowHeight - 2)
@@ -783,7 +781,6 @@ local function ListChoices(entries, onChanged)
 		row:SetChecked(not entry.IsOnTab)
 		row.Icon:SetTexture(entry.Texture)
 		row.Name:SetText(entry.Name)
-		-- There's no room for a note in a column, so these are greyed and the tooltip says why
 		row.Name:SetFontObject(entry.IsOnTab and GameFontDisableSmall or GameFontHighlightSmall)
 		row:Show()
 		row.Area:Show()
