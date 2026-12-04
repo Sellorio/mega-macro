@@ -1,4 +1,4 @@
-## Interface: 16001, 110000, 120000, 120001, 120105
+## Interface: 16001, 110000, 120000, 120001, 120105, 120107
 ## Title: Mega Macro
 ## IconTexture: Interface\MacroFrame\MacroFrame-Icon
 ## Author: Sellorio
