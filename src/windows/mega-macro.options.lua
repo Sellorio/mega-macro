@@ -609,6 +609,10 @@ local ImportScope
 local ChoiceEntries
 local OnChoicesChanged
 local ChoiceRowHeight = 24
+-- Filled left to right then down, the same order as the macro grid
+local ChoiceColumns = 3
+local ChoiceListWidth = 440
+local ChoiceColumnWidth = math.floor(ChoiceListWidth / ChoiceColumns)
 local DialogHeight = 330
 -- Room for the list above the code
 local ExportDialogHeight = 440
@@ -693,14 +697,20 @@ end
 
 local function CreateChoiceRow(index)
 	local row = CreateFrame("CheckButton", "MegaMacro_MacroChoice" .. index, Dialog.ChoiceChild, "ChatConfigCheckButtonTemplate")
-	row:SetPoint("TOPLEFT", 4, -(index - 1) * ChoiceRowHeight)
+	local column = (index - 1) % ChoiceColumns
+	local line = math.floor((index - 1) / ChoiceColumns)
+	row:SetPoint("TOPLEFT", 4 + column * ChoiceColumnWidth, -line * ChoiceRowHeight)
+	-- The template reaches 145 past the box for a label, which would cover the next column's box.
+	-- The name and icon have their own button below.
+	row:SetHitRectInsets(0, 0, 0, 0)
 	row:SetScript("OnClick", function() OnChoicesChanged() end)
 
 	-- The name and icon toggle it too
+	-- The checkbox template is 24 wide
+	local areaWidth = ChoiceColumnWidth - 24 - 8
 	row.Area = CreateFrame("Button", nil, Dialog.ChoiceChild)
 	row.Area:SetPoint("LEFT", row, "RIGHT", 2, 0)
-	row.Area:SetPoint("RIGHT", Dialog.ChoiceChild, "RIGHT", -4, 0)
-	row.Area:SetHeight(ChoiceRowHeight - 2)
+	row.Area:SetSize(areaWidth, ChoiceRowHeight - 2)
 	row.Area:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	row.Area:SetScript("OnClick", function()
 		row:SetChecked(not row:GetChecked())
@@ -713,13 +723,9 @@ local function CreateChoiceRow(index)
 
 	row.Name = row.Area:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	row.Name:SetPoint("LEFT", row.Icon, "RIGHT", 6, 0)
-	row.Name:SetWidth(250)
+	row.Name:SetWidth(areaWidth - 26)
 	row.Name:SetJustifyH("LEFT")
 	row.Name:SetWordWrap(false)
-
-	row.Note = row.Area:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	row.Note:SetPoint("RIGHT", 0, 0)
-	row.Note:SetJustifyH("RIGHT")
 
 	row.Area:SetScript("OnEnter", function(self)
 		local entry = ChoiceEntries and ChoiceEntries[index]
@@ -727,6 +733,9 @@ local function CreateChoiceRow(index)
 		if entry then
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			GameTooltip:AddLine(entry.Name ~= "" and entry.Name or " ", 1, 1, 1)
+			if entry.IsOnTab then
+				GameTooltip:AddLine("Already on this tab", 0.6, 0.6, 0.6)
+			end
 			GameTooltip:AddLine(entry.Code, nil, nil, nil, true)
 			GameTooltip:Show()
 		end
@@ -774,7 +783,8 @@ local function ListChoices(entries, onChanged)
 		row:SetChecked(not entry.IsOnTab)
 		row.Icon:SetTexture(entry.Texture)
 		row.Name:SetText(entry.Name)
-		row.Note:SetText(entry.IsOnTab and "Already on this tab" or "")
+		-- There's no room for a note in a column, so these are greyed and the tooltip says why
+		row.Name:SetFontObject(entry.IsOnTab and GameFontDisableSmall or GameFontHighlightSmall)
 		row:Show()
 		row.Area:Show()
 	end
@@ -784,7 +794,7 @@ local function ListChoices(entries, onChanged)
 		Dialog.ChoiceRows[index].Area:Hide()
 	end
 
-	Dialog.ChoiceChild:SetHeight(math.max(#entries * ChoiceRowHeight, 1))
+	Dialog.ChoiceChild:SetHeight(math.max(math.ceil(#entries / ChoiceColumns) * ChoiceRowHeight, 1))
 	Dialog.ChoiceScrollFrame:SetVerticalScroll(0)
 	OnChoicesChanged()
 end
@@ -926,7 +936,7 @@ local function CreateDialog()
 	Dialog.ChoiceScrollFrame:SetPoint("BOTTOMRIGHT", -28, 6)
 
 	Dialog.ChoiceChild = CreateFrame("Frame", nil, Dialog.ChoiceScrollFrame)
-	Dialog.ChoiceChild:SetSize(440, 1)
+	Dialog.ChoiceChild:SetSize(ChoiceListWidth, 1)
 	Dialog.ChoiceScrollFrame:SetScrollChild(Dialog.ChoiceChild)
 	Dialog.ChoiceRows = {}
 
