@@ -148,7 +148,7 @@ local function SortByName(left, right)
 	return (left.DisplayName or "") < (right.DisplayName or "")
 end
 
--- The macros a tab shows, in the order it shows them. A copy, since the saved lists are saved data.
+-- A copy, so sorting doesn't reorder the saved list
 local function GetTabItems(scope)
 	local items = {}
 
@@ -171,7 +171,6 @@ local function GetTabItems(scope)
 	return items
 end
 
--- Searching fades the macros that don't match and the tabs with none, so the layout never moves
 local SearchText = ""
 local SearchFadedAlpha = 0.2
 local SearchFadedTabAlpha = 0.45
@@ -193,7 +192,7 @@ local function IsMacroTabOpen(tabIndex)
 	return SelectedScope ~= 'config' and SelectedTabIndex == tabIndex
 end
 
--- Not whether the tab is enabled: the game disables the open tab's button
+-- Not IsEnabled: the game disables the selected tab's button
 local function IsTabSearchable(tabIndex)
 	local isLockedSpecTab = tabIndex == 3 and MegaMacroCachedSpecialization == ''
 	return _G["MegaMacro_FrameTab" .. tabIndex]:IsShown() and not isLockedSpecTab
@@ -218,7 +217,6 @@ local function ApplySearch()
 		tab:SetAlpha(isFaded and SearchFadedTabAlpha or 1)
 	end
 
-	-- Options has no macros, so it fades too, unless it's the open tab
 	local isOptionsFaded = IsSearching() and SelectedScope ~= 'config'
 	MegaMacro_FrameTab6:SetAlpha(isOptionsFaded and SearchFadedTabAlpha or 1)
 
@@ -238,7 +236,6 @@ local function ApplySearch()
 	end
 end
 
--- Scrolls the macro list so the slot can be seen
 local function ScrollToSlot(slot)
 	local button = _G["MegaMacro_MacroButton" .. slot]
 	local containerTop = MegaMacro_ButtonContainer:GetTop()
@@ -266,7 +263,6 @@ local function SaveMacro()
 	if SelectedMacro ~= nil and not SelectedMacro.IsUnmanaged and SelectedMacro.Code ~= newCode then
 		MegaMacro.UpdateCode(SelectedMacro, newCode)
 
-		-- The saved text is what's searched, so a macro can start or stop matching here
 		if IsSearching() then
 			ApplySearch()
 		end
@@ -439,14 +435,13 @@ local function SetMacroItems()
 	ApplySearch()
 end
 
--- Selects the next (or previous) match, across the tabs in order, switching tab when it has to
 local function StepThroughSearch(direction)
 	local matches = {}
 	local currentMatch = nil
 
 	for tabIndex=1, 5 do
 		if IsTabSearchable(tabIndex) then
-			-- The open tab's own list, so unmanaged macros compare as the same ones
+			-- Unmanaged macros are new tables each call, so use the open tab's own list
 			local items = IsMacroTabOpen(tabIndex) and MacroItems or GetTabItems(GetScopeFromTabIndex(tabIndex))
 
 			for slot, macro in ipairs(items) do
@@ -489,7 +484,7 @@ local function StepThroughSearch(direction)
 	else
 		MegaMacro_FrameTab_OnClick(_G["MegaMacro_FrameTab" .. target.TabIndex])
 		SelectMacro(MacroItems[target.Slot])
-		-- The new tab's slots aren't laid out until the next frame, so there's nothing to scroll to yet
+		-- The new tab's slots are laid out next frame
 		C_Timer.After(0, function()
 			if IsOpen and IsMacroTabOpen(target.TabIndex) then
 				ScrollToSlot(target.Slot)
@@ -851,7 +846,6 @@ end
 
 function MegaMacro_Window_OnHide()
 	SaveMacro()
-	-- A search left over next time would look like missing macros
 	MegaMacro_MacroSearchBox:SetText("")
 	MegaMacro_MacroSearchBox:ClearFocus()
 	IsOpen = false
@@ -893,7 +887,7 @@ function MegaMacro_FrameTab_OnClick(self)
 	end
 end
 
--- The template's border art is a fixed 20 high, the same as the title bar, so it would cover the bar's edges
+-- Fit the border art inside the title bar
 function MegaMacro_MacroSearchBox_OnLoad(self)
 	SearchBoxTemplate_OnLoad(self)
 	self.Left:SetHeight(16)
@@ -913,7 +907,6 @@ function MegaMacro_MacroSearchBox_OnTextChanged(self)
 	end
 end
 
--- Enter goes to the next match, Shift-Enter the one before. The box keeps focus so it can be pressed again.
 function MegaMacro_MacroSearchBox_OnEnterPressed(self)
 	if IsSearching() then
 		StepThroughSearch(IsShiftKeyDown() and -1 or 1)
@@ -922,7 +915,6 @@ function MegaMacro_MacroSearchBox_OnEnterPressed(self)
 	end
 end
 
--- The first Escape clears the search, the next leaves the box
 function MegaMacro_MacroSearchBox_OnEscapePressed(self)
 	if self:GetText() ~= "" then
 		self:SetText("")
