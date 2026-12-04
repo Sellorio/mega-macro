@@ -144,10 +144,128 @@ local function InitializeMacroSlots()
 	end
 end
 
+local function SortByName(left, right)
+	return (left.DisplayName or "") < (right.DisplayName or "")
+end
+
+-- A copy, so sorting doesn't reorder the saved list
+local function GetTabItems(scope)
+	local items = {}
+
+	for _, macro in ipairs(MegaMacro.GetMacrosOnTab(scope) or {}) do
+		table.insert(items, macro)
+	end
+
+	table.sort(items, SortByName)
+
+	-- Macros we don't manage go after the inactive ones
+	if scope == MegaMacroScopes.Inactive then
+		local unmanagedMacros = MegaMacroEngine.GetUnmanagedMacros()
+		table.sort(unmanagedMacros, SortByName)
+
+		for _, macro in ipairs(unmanagedMacros) do
+			table.insert(items, macro)
+		end
+	end
+
+	return items
+end
+
+local SearchText = ""
+local SearchFadedAlpha = 0.2
+local SearchFadedTabAlpha = 0.45
+
+local function IsSearching()
+	return SearchText ~= ""
+end
+
+local function MacroMatchesSearch(macro)
+	if not IsSearching() then
+		return true
+	end
+
+	return string.find(string.lower(macro.DisplayName or ""), SearchText, 1, true) ~= nil
+		or string.find(string.lower(macro.Code or ""), SearchText, 1, true) ~= nil
+end
+
+local function IsMacroTabOpen(tabIndex)
+	return SelectedScope ~= 'config' and SelectedTabIndex == tabIndex
+end
+
+-- Not IsEnabled: the game disables the selected tab's button
+local function IsTabSearchable(tabIndex)
+	local isLockedSpecTab = tabIndex == 3 and MegaMacroCachedSpecialization == ''
+	return _G["MegaMacro_FrameTab" .. tabIndex]:IsShown() and not isLockedSpecTab
+end
+
+local function ApplySearch()
+	for i=1, 5 do
+		local tab = _G["MegaMacro_FrameTab" .. i]
+		local isFaded = false
+
+		if IsSearching() and not IsMacroTabOpen(i) and IsTabSearchable(i) then
+			isFaded = true
+
+			for _, macro in ipairs(GetTabItems(GetScopeFromTabIndex(i))) do
+				if MacroMatchesSearch(macro) then
+					isFaded = false
+					break
+				end
+			end
+		end
+
+		tab:SetAlpha(isFaded and SearchFadedTabAlpha or 1)
+	end
+
+	local isOptionsFaded = IsSearching() and SelectedScope ~= 'config'
+	MegaMacro_FrameTab6:SetAlpha(isOptionsFaded and SearchFadedTabAlpha or 1)
+
+	if SelectedScope == 'config' then
+		return
+	end
+
+	for i=1, CreatedSlotCount do
+		local buttonFrame = _G["MegaMacro_MacroButton" .. i]
+		local isMatch = buttonFrame.Macro and MacroMatchesSearch(buttonFrame.Macro)
+
+		if IsSearching() and not isMatch then
+			buttonFrame:SetAlpha(SearchFadedAlpha)
+		else
+			buttonFrame:SetAlpha(buttonFrame.BaseAlpha or 1)
+		end
+	end
+end
+
+local function ScrollToSlot(slot)
+	local button = _G["MegaMacro_MacroButton" .. slot]
+	local containerTop = MegaMacro_ButtonContainer:GetTop()
+	local buttonTop = button and button:GetTop()
+
+	if not containerTop or not buttonTop then
+		return
+	end
+
+	local scrollFrame = MegaMacro_ButtonScrollFrame
+	local top = containerTop - buttonTop
+	local bottom = top + button:GetHeight()
+	local scroll = scrollFrame:GetVerticalScroll()
+	local height = scrollFrame:GetHeight()
+
+	if top < scroll then
+		scrollFrame:SetVerticalScroll(math.max(top - 6, 0))
+	elseif bottom > scroll + height then
+		scrollFrame:SetVerticalScroll(math.min(bottom - height + 6, scrollFrame:GetVerticalScrollRange()))
+	end
+end
+
 local function SaveMacro()
 	local newCode = MegaMacro_FrameText:GetText()
 	if SelectedMacro ~= nil and not SelectedMacro.IsUnmanaged and SelectedMacro.Code ~= newCode then
 		MegaMacro.UpdateCode(SelectedMacro, newCode)
+
+		if IsSearching() then
+			ApplySearch()
+		end
 	end
 
 	MegaMacro_SaveButton:Disable()
@@ -226,29 +344,9 @@ local function SelectMacro(macro)
 end
 
 local function SetMacroItems()
-	local items = MegaMacro.GetMacrosOnTab(SelectedScope)
-	MacroItems = items or {}
+	MacroItems = GetTabItems(SelectedScope)
 
-	local function SortByName(left, right)
-		return (left.DisplayName or "") < (right.DisplayName or "")
-	end
-
-	table.sort(MacroItems, SortByName)
-
-	-- Macros we don't manage go after the inactive ones. This has to be a copy, the list is saved data.
 	if SelectedScope == MegaMacroScopes.Inactive then
-		local unmanagedMacros = MegaMacroEngine.GetUnmanagedMacros()
-		table.sort(unmanagedMacros, SortByName)
-
-		local inactiveMacros = MacroItems
-		MacroItems = {}
-		for _, macro in ipairs(inactiveMacros) do
-			table.insert(MacroItems, macro)
-		end
-		for _, macro in ipairs(unmanagedMacros) do
-			table.insert(MacroItems, macro)
-		end
-
 		CreateMacroSlotFrames(#MacroItems)
 		InitializeMacroSlots()
 	end
@@ -268,7 +366,8 @@ local function SetMacroItems()
 		local macro = MacroItems[i]
 		local isBlockedSlot = not macro and SelectedScope ~= MegaMacroScopes.Inactive and i > lastUsableSlot and i <= slotCount
 		buttonFrame.IsBlockedSlot = isBlockedSlot
-		buttonFrame:SetAlpha(isBlockedSlot and 0.3 or 1)
+		buttonFrame.BaseAlpha = isBlockedSlot and 0.3 or 1
+		buttonFrame:SetAlpha(buttonFrame.BaseAlpha)
 
 		if macro and macro.IsUnmanaged then
 			buttonFrame.Macro = macro
@@ -321,7 +420,77 @@ local function SetMacroItems()
 	-- Macros there don't work, so imports go on the tab they're for
 	MegaMacro_ImportButton:SetEnabled(SelectedScope ~= MegaMacroScopes.Inactive)
 
-	SelectMacro(MacroItems[1])
+	local firstMacro = MacroItems[1]
+
+	if IsSearching() then
+		for _, macro in ipairs(MacroItems) do
+			if MacroMatchesSearch(macro) then
+				firstMacro = macro
+				break
+			end
+		end
+	end
+
+	SelectMacro(firstMacro)
+	ApplySearch()
+end
+
+local function StepThroughSearch(direction)
+	local matches = {}
+	local currentMatch = nil
+
+	for tabIndex=1, 5 do
+		if IsTabSearchable(tabIndex) then
+			-- Unmanaged macros are new tables each call, so use the open tab's own list
+			local items = IsMacroTabOpen(tabIndex) and MacroItems or GetTabItems(GetScopeFromTabIndex(tabIndex))
+
+			for slot, macro in ipairs(items) do
+				if MacroMatchesSearch(macro) then
+					table.insert(matches, { TabIndex = tabIndex, Slot = slot })
+
+					if IsMacroTabOpen(tabIndex) and macro == SelectedMacro then
+						currentMatch = #matches
+					end
+				end
+			end
+		end
+	end
+
+	if #matches == 0 then
+		return
+	end
+
+	local nextMatch
+
+	if currentMatch then
+		nextMatch = (currentMatch - 1 + direction) % #matches + 1
+	else
+		-- Start from the open tab
+		nextMatch = direction > 0 and 1 or #matches
+
+		for i, match in ipairs(matches) do
+			if SelectedScope ~= 'config' and match.TabIndex >= SelectedTabIndex then
+				nextMatch = i
+				break
+			end
+		end
+	end
+
+	local target = matches[nextMatch]
+
+	if IsMacroTabOpen(target.TabIndex) then
+		SelectMacro(MacroItems[target.Slot])
+		ScrollToSlot(target.Slot)
+	else
+		MegaMacro_FrameTab_OnClick(_G["MegaMacro_FrameTab" .. target.TabIndex])
+		SelectMacro(MacroItems[target.Slot])
+		-- The new tab's slots are laid out next frame
+		C_Timer.After(0, function()
+			if IsOpen and IsMacroTabOpen(target.TabIndex) then
+				ScrollToSlot(target.Slot)
+			end
+		end)
+	end
 end
 
 -- Adding and removing macros needs a free macro slot and action bar changes, which have to wait
@@ -677,6 +846,8 @@ end
 
 function MegaMacro_Window_OnHide()
 	SaveMacro()
+	MegaMacro_MacroSearchBox:SetText("")
+	MegaMacro_MacroSearchBox:ClearFocus()
 	IsOpen = false
 	SetDropTargetTabsHighlighted(false)
     MegaMacro_PopupFrame:Hide()
@@ -713,6 +884,42 @@ function MegaMacro_FrameTab_OnClick(self)
 		SetMacroItems()
 		InitializeTabs()
 
+	end
+end
+
+-- Fit the border art inside the title bar
+function MegaMacro_MacroSearchBox_OnLoad(self)
+	SearchBoxTemplate_OnLoad(self)
+	self.Left:SetHeight(16)
+	self.Middle:SetHeight(16)
+	self.Right:SetHeight(16)
+end
+
+function MegaMacro_MacroSearchBox_OnTextChanged(self)
+	SearchBoxTemplate_OnTextChanged(self)
+
+	local text = string.lower(self:GetText() or "")
+	text = string.match(text, "^%s*(.-)%s*$")
+
+	if text ~= SearchText then
+		SearchText = text
+		ApplySearch()
+	end
+end
+
+function MegaMacro_MacroSearchBox_OnEnterPressed(self)
+	if IsSearching() then
+		StepThroughSearch(IsShiftKeyDown() and -1 or 1)
+	else
+		self:ClearFocus()
+	end
+end
+
+function MegaMacro_MacroSearchBox_OnEscapePressed(self)
+	if self:GetText() ~= "" then
+		self:SetText("")
+	else
+		self:ClearFocus()
 	end
 end
 
