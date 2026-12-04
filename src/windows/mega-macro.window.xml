@@ -80,7 +80,7 @@
 		<Layers>
 			<Layer level="OVERLAY" textureSubLevel="-1">
 				<Texture name="MegaMacro_FramePortrait" file="Interface\MacroFrame\MacroFrame-Icon">
-					<Size x="60" y="60"/>
+					<Size x="58" y="58"/>
 					<Anchors>
 						<Anchor point="TOPLEFT" x="-5" y="5"/>
 					</Anchors>
@@ -137,7 +137,7 @@
 			<Button name="MegaMacro_ToggleWindowModeButton" frameStrata="HIGH" inherits="UIPanelButtonTemplate" text="{lock/unlock}">
 				<Size x="80" y="18"/>
 				<Anchors>
-					<Anchor point="TOPRIGHT" relativeTo="MegaMacro_Frame" relativePoint="TOPRIGHT" x="-21" y="-2"/>
+					<Anchor point="RIGHT" relativeTo="MegaMacro_FrameCloseButton" relativePoint="LEFT" x="-2" y="1"/>
 				</Anchors>
 				<Scripts>
 					<OnClick>MegaMacro_ToggleWindowModeButton_OnClick();</OnClick>
